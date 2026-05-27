@@ -1,0 +1,1930 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Djematcha — Tracking ur checkouts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+<style>
+/* ════════════════════════════════════════════════
+   RESET
+════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ════════════════════════════════════════════════
+   DESIGN TOKENS — Djematcha Palette
+════════════════════════════════════════════════ */
+:root {
+  /* Matcha greens */
+  --g-900: #1E3528;
+  --g-800: #2A4A38;
+  --g-700: #3D6B52;
+  --g-600: #4E8265;
+  --g-500: #5E9474;
+  --g-200: #C2D9CB;
+  --g-100: #DFF0E6;
+  --g-50:  #F0F7F3;
+
+  /* Gold / warm */
+  --gold:      #B8924A;
+  --gold-lt:   #E8D5A3;
+  --gold-50:   #FBF6EC;
+
+  /* Cream neutrals */
+  --cream:     #FAF8F4;
+  --cream-2:   #F3F0E8;
+  --surface:   #FFFFFF;
+  --border:    #E8E3D8;
+  --border-lt: #F0ECE4;
+
+  /* Text */
+  --tx:   #1A1A18;
+  --tx-m: #5C5A54;
+  --tx-l: #9C9A94;
+
+  /* Status */
+  --red:     #C0392B;
+  --red-50:  #FDF3F2;
+  --amber:   #C8870A;
+  --amb-50:  #FFF8ED;
+
+  /* Shadows */
+  --sh-xs: 0 1px 3px rgba(30,53,40,.06);
+  --sh-sm: 0 2px 8px rgba(30,53,40,.07), 0 1px 3px rgba(30,53,40,.04);
+  --sh-md: 0 4px 16px rgba(30,53,40,.09), 0 2px 6px rgba(30,53,40,.05);
+  --sh-lg: 0 8px 32px rgba(30,53,40,.11), 0 3px 10px rgba(30,53,40,.06);
+  --sh-xl: 0 16px 56px rgba(30,53,40,.14), 0 6px 20px rgba(30,53,40,.07);
+
+  /* Radii */
+  --r-xl: 20px;
+  --r-lg: 16px;
+  --r:    12px;
+  --r-sm:  8px;
+  --r-xs:  6px;
+
+  /* Fonts */
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-body:    'Inter', -apple-system, sans-serif;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--cream);
+  color: var(--tx);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ════════════════════════════════════════════════
+   UTILITIES
+════════════════════════════════════════════════ */
+.hidden { display: none !important; }
+.flex   { display: flex; }
+.col    { flex-direction: column; }
+.center { align-items: center; }
+.between{ justify-content: space-between; }
+.jcenter{ justify-content: center; }
+.wrap   { flex-wrap: wrap; }
+.gap-2  { gap: 8px; }
+.gap-3  { gap: 12px; }
+.mt-3   { margin-top: 12px; }
+.mt-4   { margin-top: 16px; }
+.mb-3   { margin-bottom: 12px; }
+.w-full { width: 100%; }
+
+/* ════════════════════════════════════════════════
+   HEADER
+════════════════════════════════════════════════ */
+.app-header {
+  background: linear-gradient(135deg, var(--g-900) 0%, var(--g-800) 40%, var(--g-700) 100%);
+  color: white;
+  padding: 0 28px;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 300;
+  box-shadow: 0 2px 20px rgba(30,53,40,.35);
+}
+
+.logo {
+  display: flex; align-items: center; gap: 12px;
+  cursor: pointer; user-select: none; text-decoration: none;
+}
+.logo-icon {
+  width: 34px; height: 34px;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+.logo-name {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: .3px;
+  line-height: 1;
+}
+.logo-sub {
+  font-size: 9px;
+  opacity: .6;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  margin-top: 3px;
+  font-weight: 400;
+}
+
+#header-admin-btns {
+  display: none; align-items: center; gap: 6px;
+}
+.btn-ghost {
+  background: rgba(255,255,255,.1);
+  color: rgba(255,255,255,.9);
+  border: 1px solid rgba(255,255,255,.18);
+  padding: 6px 14px;
+  border-radius: var(--r-xs);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: var(--font-body);
+  transition: all .18s;
+  white-space: nowrap;
+  letter-spacing: .2px;
+}
+.btn-ghost:hover { background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.3); }
+.btn-ghost.danger:hover { background: rgba(192,57,43,.4); border-color: rgba(192,57,43,.5); }
+
+/* ════════════════════════════════════════════════
+   MAIN / VIEWS
+════════════════════════════════════════════════ */
+.app-main { flex: 1; display: flex; flex-direction: column; }
+.view     { flex: 1; display: flex; flex-direction: column; }
+
+.container {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 32px 20px;
+  width: 100%;
+}
+
+/* ════════════════════════════════════════════════
+   BUTTONS
+════════════════════════════════════════════════ */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 10px 20px; border-radius: var(--r-sm);
+  font-size: 14px; font-weight: 600; font-family: var(--font-body);
+  cursor: pointer; border: none; transition: all .2s;
+  text-decoration: none; white-space: nowrap; letter-spacing: .2px;
+}
+.btn:disabled { opacity: .4; cursor: not-allowed; pointer-events: none; }
+
+.btn-primary {
+  background: var(--g-700);
+  color: white;
+  box-shadow: 0 2px 8px rgba(61,107,82,.3);
+}
+.btn-primary:hover { background: var(--g-800); transform: translateY(-1px); box-shadow: 0 4px 16px rgba(61,107,82,.35); }
+
+.btn-gold {
+  background: var(--gold);
+  color: white;
+  box-shadow: 0 2px 8px rgba(184,146,74,.3);
+}
+.btn-gold:hover { background: #A07B3A; transform: translateY(-1px); }
+
+.btn-danger { background: var(--red); color: white; }
+.btn-danger:hover { background: #a93226; }
+
+.btn-outline {
+  background: transparent;
+  color: var(--tx-m);
+  border: 1.5px solid var(--border);
+}
+.btn-outline:hover { background: var(--cream-2); border-color: #d0c9be; }
+
+.btn-ghost-green {
+  background: var(--g-50);
+  color: var(--g-700);
+  border: 1px solid var(--g-100);
+}
+.btn-ghost-green:hover { background: var(--g-100); }
+
+.btn-sm   { padding: 5px 12px; font-size: 12px; }
+.btn-lg   { padding: 13px 28px; font-size: 15px; letter-spacing: .3px; }
+.btn-block { width: 100%; }
+
+/* ════════════════════════════════════════════════
+   FORMS
+════════════════════════════════════════════════ */
+.form-group { margin-bottom: 16px; }
+.form-group:last-child { margin-bottom: 0; }
+
+.form-group label {
+  display: block;
+  font-size: 11px; font-weight: 700; color: var(--tx-m);
+  margin-bottom: 6px; text-transform: uppercase; letter-spacing: .8px;
+}
+
+.form-control {
+  width: 100%; padding: 10px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-xs);
+  font-size: 14px; color: var(--tx);
+  font-family: var(--font-body);
+  background: white;
+  transition: border-color .18s, box-shadow .18s;
+  outline: none;
+}
+.form-control:focus {
+  border-color: var(--g-600);
+  box-shadow: 0 0 0 3px rgba(78,130,101,.12);
+}
+.form-control:read-only { background: var(--cream); color: var(--tx-m); cursor: not-allowed; }
+textarea.form-control   { resize: vertical; min-height: 80px; }
+.form-hint { font-size: 11px; color: var(--tx-l); margin-top: 4px; line-height: 1.5; }
+
+/* ════════════════════════════════════════════════
+   BADGES
+════════════════════════════════════════════════ */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 10px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: .2px; white-space: nowrap;
+}
+.badge-green  { background: var(--g-50);  color: var(--g-800); border: 1px solid var(--g-100); }
+.badge-red    { background: var(--red-50); color: #922B21; border: 1px solid #F5C6C2; }
+.badge-amber  { background: var(--amb-50); color: #8B5E08; border: 1px solid #F0D080; }
+.badge-gold   { background: var(--gold-50); color: var(--gold); border: 1px solid var(--gold-lt); }
+
+/* ════════════════════════════════════════════════
+   ★  CUSTOMER HOME VIEW
+════════════════════════════════════════════════ */
+.customer-hero {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Decorative background blobs */
+.customer-hero::before {
+  content: '';
+  position: absolute;
+  width: 600px; height: 600px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(94,148,116,.1) 0%, transparent 70%);
+  top: -100px; right: -100px;
+  pointer-events: none;
+}
+.customer-hero::after {
+  content: '';
+  position: absolute;
+  width: 400px; height: 400px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(184,146,74,.08) 0%, transparent 70%);
+  bottom: -80px; left: -80px;
+  pointer-events: none;
+}
+
+.lookup-card {
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  padding: 52px 44px;
+  box-shadow: var(--sh-xl);
+  width: 100%; max-width: 440px;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+  border: 1px solid var(--border-lt);
+}
+
+/* Top decorative bar */
+.lookup-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 50%; transform: translateX(-50%);
+  width: 60px; height: 3px;
+  background: linear-gradient(90deg, var(--g-700), var(--gold));
+  border-radius: 0 0 4px 4px;
+}
+
+.brand-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--g-50);
+  border: 1px solid var(--g-100);
+  border-radius: 999px;
+  padding: 5px 14px;
+  margin-bottom: 24px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--g-700);
+  letter-spacing: .5px;
+  text-transform: uppercase;
+}
+.brand-badge .dot {
+  width: 6px; height: 6px;
+  background: var(--g-500);
+  border-radius: 50%;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: .6; transform: scale(.85); }
+}
+
+.lookup-title {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 700;
+  font-style: italic;
+  color: var(--tx);
+  line-height: 1.2;
+  margin-bottom: 8px;
+}
+.lookup-sub {
+  color: var(--tx-m);
+  font-size: 13px;
+  line-height: 1.7;
+  margin-bottom: 32px;
+}
+
+/* Saved code hint */
+.saved-hint {
+  display: none;
+  background: var(--g-50);
+  border: 1px solid var(--g-100);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  text-align: left;
+  gap: 10px;
+  align-items: center;
+}
+.saved-hint-label { font-size: 12px; color: var(--tx-m); flex-shrink: 0; }
+.saved-hint-code  {
+  font-family: 'Courier New', monospace;
+  font-size: 16px; font-weight: 700;
+  color: var(--g-700); letter-spacing: 3px;
+  flex: 1;
+}
+.hint-clear-btn {
+  background: none; border: none; cursor: pointer;
+  font-size: 11px; font-weight: 700; color: var(--tx-l);
+  text-decoration: underline; text-underline-offset: 2px;
+  white-space: nowrap; font-family: var(--font-body);
+}
+.hint-clear-btn:hover { color: var(--tx-m); }
+
+/* Code input */
+.code-input-wrap { margin-bottom: 14px; position: relative; }
+
+.code-input {
+  width: 100%;
+  padding: 18px 20px;
+  border: 2px solid var(--border);
+  border-radius: var(--r);
+  font-size: 28px;
+  font-family: 'Courier New', monospace;
+  font-weight: 700;
+  letter-spacing: 8px;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--tx);
+  background: var(--cream);
+  transition: all .2s;
+  outline: none;
+}
+.code-input:focus {
+  border-color: var(--g-600);
+  background: white;
+  box-shadow: 0 0 0 4px rgba(78,130,101,.12);
+}
+.code-input::placeholder {
+  letter-spacing: 4px;
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--tx-l);
+  font-family: var(--font-body);
+}
+
+.lookup-err {
+  display: none;
+  background: var(--red-50);
+  border: 1px solid #F5C6C2;
+  border-radius: var(--r-xs);
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #922B21;
+  margin-top: 12px;
+  text-align: left;
+  line-height: 1.5;
+}
+
+/* ════════════════════════════════════════════════
+   ★  CUSTOMER RESULT VIEW
+════════════════════════════════════════════════ */
+.result-wrap {
+  max-width: 580px; margin: 0 auto;
+  padding: 32px 20px; width: 100%;
+}
+
+.back-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--g-700); cursor: pointer; font-size: 13px; font-weight: 600;
+  margin-bottom: 24px; background: none; border: none;
+  padding: 6px 12px 6px 8px;
+  border-radius: var(--r-sm);
+  font-family: var(--font-body);
+  transition: background .15s;
+}
+.back-link:hover { background: var(--g-50); }
+
+/* Order card */
+.result-card {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  box-shadow: var(--sh-lg);
+  margin-bottom: 16px;
+  border: 1px solid var(--border-lt);
+}
+
+.result-card-head {
+  background: linear-gradient(135deg, var(--g-900) 0%, var(--g-700) 100%);
+  color: white;
+  padding: 28px 28px 24px;
+  position: relative;
+  overflow: hidden;
+}
+.result-card-head::after {
+  content: '✦';
+  position: absolute;
+  right: 24px; top: 50%; transform: translateY(-50%);
+  font-size: 48px; opacity: .08;
+}
+
+.result-order-code-label {
+  font-size: 10px; opacity: .65; letter-spacing: 2px;
+  text-transform: uppercase; margin-bottom: 6px;
+  font-weight: 500;
+}
+.result-order-code {
+  font-family: 'Courier New', monospace;
+  font-size: 28px; font-weight: 700; letter-spacing: 5px;
+}
+.result-customer-name {
+  font-family: var(--font-display);
+  font-size: 18px; font-style: italic;
+  opacity: .85; margin-top: 4px;
+}
+
+.result-card-body { padding: 6px 0; }
+
+.info-row {
+  display: flex; align-items: flex-start; gap: 14px;
+  padding: 14px 28px; border-bottom: 1px solid var(--border-lt);
+}
+.info-row:last-child { border-bottom: none; }
+
+.info-icon {
+  font-size: 17px; flex-shrink: 0; width: 26px;
+  text-align: center; margin-top: 2px;
+}
+.info-label {
+  font-size: 10px; color: var(--tx-l); font-weight: 700;
+  text-transform: uppercase; letter-spacing: .8px; margin-bottom: 3px;
+}
+.info-value {
+  font-size: 15px; font-weight: 500; color: var(--tx); line-height: 1.4;
+}
+.resi-val {
+  font-family: 'Courier New', monospace;
+  font-size: 14px; word-break: break-all;
+  color: var(--g-700);
+}
+
+.resi-pending {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: var(--amb-50);
+  border: 1px solid #F0D080;
+  border-radius: var(--r-xs);
+  padding: 10px 14px;
+  color: #8B5E08; font-size: 13px;
+  font-weight: 500; margin-top: 4px; line-height: 1.5;
+}
+
+/* Screenshot card */
+.screenshot-card {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  padding: 22px 28px;
+  box-shadow: var(--sh-md);
+  margin-bottom: 16px;
+  border: 1px solid var(--border-lt);
+}
+.screenshot-card h4 {
+  font-size: 11px; font-weight: 700; color: var(--tx-l);
+  text-transform: uppercase; letter-spacing: .8px; margin-bottom: 14px;
+  display: flex; align-items: center; gap: 7px;
+}
+.screenshot-img {
+  width: 100%; border-radius: var(--r-sm);
+  cursor: zoom-in; transition: opacity .15s;
+  border: 1px solid var(--border);
+  display: block;
+}
+.screenshot-img:hover { opacity: .92; }
+
+.result-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* ════════════════════════════════════════════════
+   ADMIN LOGIN VIEW
+════════════════════════════════════════════════ */
+.admin-login-wrap {
+  flex: 1; display: flex; align-items: center;
+  justify-content: center; padding: 60px 20px;
+}
+
+.login-card {
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  padding: 48px 40px;
+  width: 100%; max-width: 380px;
+  box-shadow: var(--sh-xl);
+  border: 1px solid var(--border-lt);
+  position: relative;
+  overflow: hidden;
+}
+.login-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--g-700), var(--gold));
+}
+
+.login-brand {
+  text-align: center;
+  margin-bottom: 32px;
+}
+.login-brand .brand-logo {
+  font-family: var(--font-display);
+  font-size: 28px; font-weight: 700; font-style: italic;
+  color: var(--g-700);
+  display: block;
+  margin-bottom: 4px;
+}
+.login-brand .login-sub {
+  font-size: 12px; color: var(--tx-l);
+  text-transform: uppercase; letter-spacing: 1px;
+}
+
+.login-err-box {
+  display: none;
+  background: var(--red-50); border: 1px solid #F5C6C2;
+  border-radius: var(--r-xs); padding: 10px 14px;
+  font-size: 13px; color: #922B21; margin-bottom: 14px;
+}
+
+/* ════════════════════════════════════════════════
+   ADMIN DASHBOARD
+════════════════════════════════════════════════ */
+.dashboard-top {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 12px; margin-bottom: 24px;
+}
+.dashboard-top h2 {
+  font-family: var(--font-display);
+  font-size: 26px; font-weight: 700; font-style: italic;
+  color: var(--tx);
+}
+.dashboard-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Stats */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.stat-card {
+  background: var(--surface);
+  border-radius: var(--r);
+  padding: 18px 20px;
+  box-shadow: var(--sh-sm);
+  border: 1px solid var(--border-lt);
+  position: relative;
+  overflow: hidden;
+  transition: transform .2s, box-shadow .2s;
+}
+.stat-card:hover { transform: translateY(-2px); box-shadow: var(--sh-md); }
+.stat-card::before {
+  content: attr(data-icon);
+  position: absolute; right: 14px; bottom: 10px;
+  font-size: 32px; opacity: .08;
+}
+.stat-accent {
+  width: 28px; height: 3px; border-radius: 2px;
+  margin-bottom: 12px;
+}
+.stat-val {
+  font-family: var(--font-display);
+  font-size: 32px; font-weight: 700; line-height: 1;
+  color: var(--tx);
+}
+.stat-label { font-size: 12px; color: var(--tx-m); margin-top: 5px; font-weight: 500; }
+
+/* Legend */
+.table-legend {
+  display: flex; gap: 18px; flex-wrap: wrap;
+  font-size: 12px; color: var(--tx-m);
+  margin-bottom: 14px; align-items: center;
+}
+.tl-item { display: flex; align-items: center; gap: 6px; }
+.tl-dot  { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
+
+/* Search */
+.search-wrap { margin-bottom: 14px; position: relative; }
+.search-icon {
+  position: absolute; left: 13px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--tx-l); pointer-events: none; font-size: 14px;
+}
+.search-input {
+  width: 100%; padding: 10px 14px 10px 38px;
+  border: 1.5px solid var(--border);
+  border-radius: var(--r-xs);
+  font-size: 14px; outline: none; color: var(--tx);
+  background: white; font-family: var(--font-body);
+  transition: all .18s;
+}
+.search-input:focus { border-color: var(--g-600); box-shadow: 0 0 0 3px rgba(78,130,101,.1); }
+.search-input::placeholder { color: var(--tx-l); }
+
+/* Table */
+.table-card {
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-md);
+  overflow: hidden;
+  border: 1px solid var(--border-lt);
+}
+
+.table-toolbar {
+  padding: 14px 22px; border-bottom: 1px solid var(--border-lt);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.count-label { font-size: 13px; color: var(--tx-m); font-weight: 600; }
+
+.table-scroll { overflow-x: auto; }
+
+table { width: 100%; border-collapse: collapse; white-space: nowrap; min-width: 680px; }
+
+thead th {
+  background: var(--cream); padding: 10px 18px;
+  text-align: left; font-size: 10px; font-weight: 700;
+  color: var(--tx-l); text-transform: uppercase; letter-spacing: .8px;
+  border-bottom: 1px solid var(--border);
+}
+
+tbody tr { border-bottom: 1px solid var(--border-lt); transition: background .12s; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--cream); }
+
+tbody tr.row-overdue { background: #FDF5F4 !important; }
+tbody tr.row-overdue:hover { background: #FBE9E7 !important; }
+tbody tr.row-warn   { background: #FFFBF0 !important; }
+tbody tr.row-warn:hover { background: #FFF5D6 !important; }
+
+td { padding: 13px 18px; font-size: 13px; color: var(--tx); vertical-align: middle; }
+
+.td-code-wrap  { display: flex; align-items: center; gap: 7px; }
+.td-code {
+  font-family: 'Courier New', monospace; font-size: 14px;
+  font-weight: 700; letter-spacing: 2px; color: var(--g-700);
+}
+.copy-code-btn {
+  background: var(--g-50); border: 1px solid var(--g-100);
+  color: var(--g-700); border-radius: 5px; padding: 2px 7px;
+  font-size: 11px; cursor: pointer; font-weight: 600;
+  transition: all .12s; font-family: var(--font-body);
+}
+.copy-code-btn:hover { background: var(--g-100); }
+
+.td-name {
+  font-weight: 500; max-width: 160px;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.td-date { color: var(--tx-m); font-size: 12px; }
+.td-overdue-note {
+  font-size: 10px; color: var(--red); font-weight: 700;
+  display: block; margin-top: 3px; text-transform: uppercase; letter-spacing: .3px;
+}
+
+.td-actions   { display: flex; gap: 5px; align-items: center; }
+.action-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: var(--r-xs);
+  cursor: pointer; border: 1px solid var(--border); font-size: 14px;
+  transition: all .15s; background: white;
+}
+.ab-edit:hover   { background: var(--g-50);   border-color: var(--g-200); }
+.ab-delete:hover { background: var(--red-50); border-color: #F5C6C2; }
+
+.empty-state { padding: 70px 20px; text-align: center; color: var(--tx-m); }
+.empty-icon  { font-size: 44px; margin-bottom: 14px; opacity: .6; }
+.empty-state p { font-size: 14px; line-height: 1.7; }
+
+/* ════════════════════════════════════════════════
+   IMAGE UPLOAD
+════════════════════════════════════════════════ */
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--r-sm);
+  padding: 24px; text-align: center;
+  cursor: pointer; transition: all .18s; user-select: none;
+}
+.drop-zone:hover, .drop-zone.over {
+  border-color: var(--g-500);
+  background: var(--g-50);
+}
+.dz-icon { font-size: 26px; margin-bottom: 8px; }
+.drop-zone p { font-size: 13px; color: var(--tx-m); line-height: 1.5; }
+.drop-zone span { color: var(--g-600); font-weight: 600; }
+
+.img-preview-wrap { margin-top: 10px; position: relative; display: none; }
+.img-preview-wrap img {
+  width: 100%; max-height: 200px; object-fit: contain;
+  border-radius: var(--r-xs); border: 1px solid var(--border);
+}
+.img-rm-btn {
+  position: absolute; top: 7px; right: 7px;
+  background: rgba(0,0,0,.5); color: white; border: none;
+  border-radius: 50%; width: 24px; height: 24px; cursor: pointer;
+  font-size: 14px; display: flex; align-items: center; justify-content: center;
+}
+.img-rm-btn:hover { background: rgba(0,0,0,.75); }
+
+/* ════════════════════════════════════════════════
+   MODALS
+════════════════════════════════════════════════ */
+.modal {
+  position: fixed; inset: 0; z-index: 900;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+@media (min-width: 600px) { .modal { align-items: center; } }
+
+.modal-overlay {
+  position: absolute; inset: 0;
+  background: rgba(15,23,15,.5);
+  backdrop-filter: blur(6px);
+}
+
+.modal-box {
+  position: relative; background: var(--surface);
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  width: 100%; max-width: 520px;
+  max-height: 92vh; overflow-y: auto;
+  box-shadow: var(--sh-xl); z-index: 1;
+  animation: slideUp .22s cubic-bezier(.34,1.3,.64,1);
+  border: 1px solid var(--border-lt);
+}
+@media (min-width: 600px) {
+  .modal-box { border-radius: var(--r-xl); }
+}
+.modal-box-sm { max-width: 400px; }
+
+@keyframes slideUp {
+  from { transform: translateY(22px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.modal-header {
+  padding: 18px 22px 16px;
+  border-bottom: 1px solid var(--border-lt);
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; background: var(--surface); z-index: 1;
+}
+.modal-header h3 {
+  font-family: var(--font-display);
+  font-size: 18px; font-weight: 700; font-style: italic;
+  color: var(--tx);
+}
+.modal-close {
+  background: var(--cream-2); border: none; width: 30px; height: 30px;
+  border-radius: 50%; cursor: pointer; font-size: 18px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--tx-m); transition: all .15s;
+}
+.modal-close:hover { background: var(--border); color: var(--tx); }
+
+.modal-body   { padding: 22px; }
+.modal-footer {
+  padding: 16px 22px; border-top: 1px solid var(--border-lt);
+  display: flex; gap: 8px; justify-content: flex-end;
+  position: sticky; bottom: 0; background: var(--surface);
+}
+
+.form-err {
+  display: none;
+  background: var(--red-50); border: 1px solid #F5C6C2;
+  border-radius: var(--r-xs); padding: 10px 14px;
+  font-size: 13px; color: #922B21; margin-top: 14px; line-height: 1.5;
+}
+
+/* Track modal */
+.resi-box {
+  background: var(--g-50); border: 1px solid var(--g-100);
+  border-radius: var(--r-sm); padding: 16px 18px;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 20px;
+}
+.resi-big {
+  font-family: 'Courier New', monospace;
+  font-size: 16px; font-weight: 700; color: var(--g-700);
+  letter-spacing: .5px; word-break: break-all;
+}
+.copy-btn {
+  flex-shrink: 0; background: var(--g-700); color: white; border: none;
+  padding: 7px 16px; border-radius: var(--r-xs); cursor: pointer;
+  font-size: 12px; font-weight: 700; transition: all .18s;
+  white-space: nowrap; font-family: var(--font-body);
+}
+.copy-btn:hover  { background: var(--g-800); }
+.copy-btn.copied { background: var(--g-500); }
+
+.track-label {
+  font-size: 10px; text-transform: uppercase; letter-spacing: .8px;
+  color: var(--tx-l); font-weight: 700; margin-bottom: 10px;
+}
+.site-links { display: flex; flex-direction: column; gap: 8px; }
+.site-link {
+  display: flex; align-items: center; gap: 14px; padding: 13px 16px;
+  border-radius: var(--r-sm); border: 1.5px solid var(--border);
+  text-decoration: none; color: var(--tx); transition: all .18s;
+}
+.site-link:hover { border-color: var(--g-500); background: var(--g-50); color: var(--g-700); }
+.sl-icon { font-size: 22px; flex-shrink: 0; }
+.sl-name { font-weight: 700; font-size: 14px; }
+.sl-url  { font-size: 11px; color: var(--tx-l); margin-top: 1px; }
+.sl-arr  { margin-left: auto; color: var(--tx-l); }
+
+/* Delete confirm modal */
+.del-confirm-body { text-align: center; padding: 36px 24px 22px; }
+.del-confirm-body .del-icon { font-size: 48px; margin-bottom: 14px; }
+.del-confirm-body h3 {
+  font-family: var(--font-display);
+  font-size: 22px; font-weight: 700; font-style: italic; margin-bottom: 8px;
+}
+.del-confirm-body p { color: var(--tx-m); font-size: 13px; line-height: 1.65; }
+.del-modal-footer { padding: 16px 22px; display: flex; gap: 8px; justify-content: center; }
+
+/* Image preview modal */
+.img-modal-box {
+  background: #0A100C; border-radius: var(--r-lg);
+  overflow: hidden; max-width: 90vw; position: relative; z-index: 1;
+}
+.img-modal-box img { display: block; max-width: 90vw; max-height: 88vh; object-fit: contain; }
+.img-modal-close {
+  position: absolute; top: 12px; right: 12px;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18);
+  color: white; border-radius: 50%; width: 34px; height: 34px;
+  cursor: pointer; font-size: 18px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-body);
+}
+
+/* ════════════════════════════════════════════════
+   FOOTER
+════════════════════════════════════════════════ */
+.app-footer {
+  padding: 16px 28px; font-size: 12px; color: var(--tx-l);
+  background: var(--surface); border-top: 1px solid var(--border-lt);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.footer-brand {
+  font-family: var(--font-display);
+  font-style: italic; font-size: 14px; color: var(--tx-m);
+}
+.app-footer a {
+  color: var(--tx-l); text-decoration: none; font-size: 12px;
+  padding: 5px 12px; border-radius: var(--r-xs);
+  transition: all .15s; font-weight: 500;
+}
+.app-footer a:hover { background: var(--cream-2); color: var(--tx-m); }
+
+/* ════════════════════════════════════════════════
+   LOADING OVERLAY
+════════════════════════════════════════════════ */
+#loading-overlay {
+  position: fixed; inset: 0;
+  background: rgba(26,42,30,.45);
+  z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(3px);
+}
+.spinner-wrap {
+  background: white; border-radius: var(--r-lg);
+  padding: 28px 36px;
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+  box-shadow: var(--sh-xl);
+}
+.spinner {
+  width: 36px; height: 36px;
+  border: 3px solid var(--g-100);
+  border-top-color: var(--g-600);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+.spinner-label {
+  font-size: 13px; color: var(--tx-m);
+  font-weight: 500; letter-spacing: .2px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ════════════════════════════════════════════════
+   TOAST
+════════════════════════════════════════════════ */
+.toast-wrap {
+  position: fixed; bottom: 28px; left: 50%;
+  transform: translateX(-50%); z-index: 2000;
+  display: flex; flex-direction: column; align-items: center;
+  gap: 8px; pointer-events: none;
+}
+.toast {
+  padding: 11px 22px; border-radius: 999px;
+  font-size: 13px; font-weight: 600;
+  box-shadow: var(--sh-lg); white-space: nowrap;
+  opacity: 0; transform: translateY(8px);
+  transition: opacity .22s, transform .22s;
+  pointer-events: none; font-family: var(--font-body);
+}
+.toast.show   { opacity: 1; transform: translateY(0); }
+.toast-success { background: var(--g-900); color: white; }
+.toast-error   { background: var(--red);   color: white; }
+.toast-info    { background: var(--gold);  color: white; }
+
+/* ════════════════════════════════════════════════
+   RESPONSIVE
+════════════════════════════════════════════════ */
+@media (max-width: 520px) {
+  .app-header     { padding: 0 16px; }
+  .lookup-card    { padding: 36px 24px; }
+  .lookup-title   { font-size: 26px; }
+  .container      { padding: 20px 14px; }
+  .stats-row      { gap: 8px; }
+  .stat-val       { font-size: 24px; }
+  .modal-footer   { flex-direction: column-reverse; }
+  .modal-footer .btn { width: 100%; }
+  .result-wrap    { padding: 20px 14px; }
+  .info-row       { padding: 12px 18px; }
+  .result-card-head { padding: 20px 18px; }
+  .app-footer     { padding: 14px 16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════ HEADER ══════════ -->
+<header class="app-header">
+  <div class="logo" onclick="goHome()">
+    <div class="logo-icon">🍵</div>
+    <div>
+      <div class="logo-name">Djematcha</div>
+      <div class="logo-sub">Tracking ur checkouts</div>
+    </div>
+  </div>
+  <div id="header-admin-btns">
+    <button class="btn-ghost" onclick="openOrderModal()">＋ Add</button>
+    <button class="btn-ghost" onclick="exportCSV()">⬇ CSV</button>
+    <button class="btn-ghost danger" onclick="handleAdminLogout()">Logout</button>
+  </div>
+</header>
+
+<!-- ══════════ MAIN ══════════ -->
+<main class="app-main">
+
+  <!-- ── Customer: Home ── -->
+  <section id="v-customer" class="view">
+    <div class="customer-hero">
+      <div class="lookup-card">
+
+        <div class="brand-badge">
+          <span class="dot"></span>
+          Djematcha Store
+        </div>
+
+        <h1 class="lookup-title">Cek Pesananmu</h1>
+        <p class="lookup-sub">
+          Masukkan kode 4 karakter unikmu untuk<br>
+          melihat status & resi pengiriman.
+        </p>
+
+        <!-- Saved code hint -->
+        <div id="saved-code-hint" class="saved-hint flex center">
+          <span class="saved-hint-label">📌 Tersimpan:</span>
+          <span id="saved-code-text" class="saved-hint-code"></span>
+          <button class="hint-clear-btn" onclick="forgetCode()">Ganti</button>
+        </div>
+
+        <div class="code-input-wrap">
+          <input id="inp-code" class="code-input" type="text"
+                 maxlength="4" placeholder="— — — —"
+                 autocomplete="off" spellcheck="false"
+                 oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"
+                 onkeydown="if(event.key==='Enter')handleLookup()">
+        </div>
+
+        <button class="btn btn-primary btn-block btn-lg" onclick="handleLookup()">
+          Cek Pesanan →
+        </button>
+
+        <div id="lookup-err" class="lookup-err"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Customer: Result ── -->
+  <section id="v-result" class="view hidden">
+    <div class="result-wrap">
+      <div id="result-content"></div>
+    </div>
+  </section>
+
+  <!-- ── Admin: Login ── -->
+  <section id="v-admin-login" class="view hidden">
+    <div class="admin-login-wrap">
+      <div class="login-card">
+        <div class="login-brand">
+          <span class="brand-logo">Djematcha</span>
+          <span class="login-sub">Admin Panel</span>
+        </div>
+
+        <div class="form-group">
+          <label>Password</label>
+          <input id="inp-pass" class="form-control" type="password"
+                 placeholder="••••••••"
+                 onkeydown="if(event.key==='Enter')handleAdminLogin()">
+        </div>
+
+        <div id="login-err" class="login-err-box"></div>
+
+        <button class="btn btn-primary btn-block" onclick="handleAdminLogin()">
+          Masuk →
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Admin: Dashboard ── -->
+  <section id="v-admin" class="view hidden">
+    <div class="container">
+
+      <div class="dashboard-top">
+        <h2>All Orders</h2>
+        <div class="dashboard-actions">
+          <button class="btn btn-primary" onclick="openOrderModal()">＋ Add Order</button>
+          <button class="btn btn-outline" onclick="exportCSV()">⬇ Export CSV</button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-card" data-icon="📦">
+          <div class="stat-accent" style="background:var(--g-700)"></div>
+          <div class="stat-val" id="stat-total">—</div>
+          <div class="stat-label">Total Orders</div>
+        </div>
+        <div class="stat-card" data-icon="✅">
+          <div class="stat-accent" style="background:var(--g-500)"></div>
+          <div class="stat-val" id="stat-resi">—</div>
+          <div class="stat-label">Has Resi</div>
+        </div>
+        <div class="stat-card" data-icon="⏳">
+          <div class="stat-accent" style="background:var(--red)"></div>
+          <div class="stat-val" id="stat-no-resi">—</div>
+          <div class="stat-label">No Resi Yet</div>
+        </div>
+      </div>
+
+      <!-- Legend -->
+      <div class="table-legend">
+        <span style="font-weight:600;color:var(--tx-m)">Row status:</span>
+        <div class="tl-item"><div class="tl-dot" style="background:#F5C6C2"></div>≥7 hari tanpa resi</div>
+        <div class="tl-item"><div class="tl-dot" style="background:#F0D080"></div>3–6 hari</div>
+        <div class="tl-item"><div class="tl-dot" style="background:var(--border)"></div>Normal</div>
+      </div>
+
+      <!-- Search -->
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input id="inp-search" class="search-input" type="text"
+               placeholder="Cari kode atau nama pelanggan…"
+               oninput="renderTable(this.value)">
+      </div>
+
+      <!-- Table -->
+      <div class="table-card">
+        <div class="table-toolbar">
+          <span class="count-label" id="orders-count">Loading…</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Order Code</th>
+                <th>Customer</th>
+                <th>Date</th>
+                <th>Resi Status</th>
+                <th>Notes</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody">
+              <tr><td colspan="6">
+                <div class="empty-state">
+                  <div class="empty-icon">🍵</div>
+                  <p>Loading your orders…</p>
+                </div>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+</main>
+
+<!-- ══════════ FOOTER ══════════ -->
+<footer class="app-footer">
+  <span class="footer-brand">Djematcha ✦ Tracking ur checkouts</span>
+  <a href="#" onclick="goAdmin(); return false;">Admin</a>
+</footer>
+
+<!-- ══════════ MODAL: Add / Edit Order ══════════ -->
+<div id="m-order" class="modal hidden">
+  <div class="modal-overlay" onclick="closeModal('m-order')"></div>
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="m-order-title">Add New Order</h3>
+      <button class="modal-close" onclick="closeModal('m-order')">×</button>
+    </div>
+    <div class="modal-body">
+      <form id="form-order" onsubmit="handleOrderSubmit(event)">
+
+        <div class="form-group">
+          <label>Order Code *</label>
+          <input id="inp-order-code" class="form-control" type="text" maxlength="4"
+                 placeholder="Auto-generated"
+                 style="font-family:'Courier New',monospace;letter-spacing:5px;font-size:20px;font-weight:700;text-align:center;text-transform:uppercase"
+                 oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')">
+          <p class="form-hint">4 karakter unik yang diberikan ke customer untuk cek pesanan mereka.</p>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+          <div class="form-group" style="margin-bottom:0">
+            <label>Customer Name *</label>
+            <input id="inp-name" class="form-control" type="text" placeholder="Nama lengkap">
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label>Order Date *</label>
+            <input id="inp-date" class="form-control" type="date">
+          </div>
+        </div>
+
+        <div class="form-group mt-4">
+          <label>Nomor Resi <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--tx-l)">(opsional, bisa diisi nanti)</span></label>
+          <input id="inp-resi" class="form-control" type="text"
+                 placeholder="Biarkan kosong jika belum ada"
+                 style="font-family:'Courier New',monospace;letter-spacing:.5px">
+        </div>
+
+        <div class="form-group">
+          <label>Screenshot Checkout <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--tx-l)">(opsional)</span></label>
+          <input id="inp-image" type="file" accept="image/*" style="display:none">
+          <div id="drop-zone" class="drop-zone">
+            <div class="dz-icon">🖼️</div>
+            <p>Drag & drop gambar di sini, atau <span>klik untuk pilih</span></p>
+          </div>
+          <div class="img-preview-wrap" id="img-preview-wrap">
+            <img id="img-preview-img" src="" alt="Preview">
+            <button type="button" class="img-rm-btn" onclick="removeImage()">×</button>
+          </div>
+          <p class="form-hint" style="margin-top:6px">Otomatis dikompres hingga ≤500kb sebelum disimpan.</p>
+        </div>
+
+        <div class="form-group">
+          <label>Catatan <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--tx-l)">(opsional)</span></label>
+          <textarea id="inp-notes" class="form-control" placeholder="Catatan tambahan…"></textarea>
+        </div>
+
+        <div id="m-order-err" class="form-err"></div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('m-order')">Batal</button>
+      <button class="btn btn-primary" onclick="document.getElementById('form-order').requestSubmit()">
+        Simpan Order
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MODAL: Track Resi ══════════ -->
+<div id="m-track" class="modal hidden">
+  <div class="modal-overlay" onclick="closeModal('m-track')"></div>
+  <div class="modal-box modal-box-sm">
+    <div class="modal-header">
+      <h3>Track Resi</h3>
+      <button class="modal-close" onclick="closeModal('m-track')">×</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12px;color:var(--tx-l);margin-bottom:10px">
+        Order: <strong id="track-code-lbl" style="font-family:monospace;letter-spacing:2px;color:var(--g-700)"></strong>
+      </p>
+      <div class="resi-box">
+        <span class="resi-big" id="track-resi"></span>
+        <button class="copy-btn" id="copy-resi-btn" onclick="copyResi()">Copy</button>
+      </div>
+      <p class="track-label">Lacak di:</p>
+      <div class="site-links">
+        <a id="link-17track" href="#" target="_blank" rel="noopener" class="site-link">
+          <span class="sl-icon">🌐</span>
+          <div><div class="sl-name">17track.net</div><div class="sl-url">t.17track.net</div></div>
+          <span class="sl-arr">↗</span>
+        </a>
+        <a id="link-cainiao" href="#" target="_blank" rel="noopener" class="site-link">
+          <span class="sl-icon">🦅</span>
+          <div><div class="sl-name">Cainiao Global</div><div class="sl-url">global.cainiao.com</div></div>
+          <span class="sl-arr">↗</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MODAL: Delete Confirm ══════════ -->
+<div id="m-delete" class="modal hidden">
+  <div class="modal-overlay" onclick="closeModal('m-delete')"></div>
+  <div class="modal-box modal-box-sm">
+    <div class="del-confirm-body">
+      <div class="del-icon">🗑️</div>
+      <h3>Hapus Order?</h3>
+      <p>
+        Order <strong id="delete-modal-code"
+          style="font-family:monospace;letter-spacing:2px;color:var(--g-700)"></strong>
+        akan dihapus permanen dari database.<br>Tindakan ini tidak bisa dibatalkan.
+      </p>
+    </div>
+    <div class="del-modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('m-delete')">Batal</button>
+      <button id="delete-confirm-btn" class="btn btn-danger">Ya, Hapus</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MODAL: Image Preview ══════════ -->
+<div id="m-image" class="modal hidden" style="align-items:center;justify-content:center">
+  <div class="modal-overlay" onclick="closeModal('m-image')"></div>
+  <div class="img-modal-box">
+    <button class="img-modal-close" onclick="closeModal('m-image')">×</button>
+    <img id="modal-img" src="" alt="Preview">
+  </div>
+</div>
+
+<!-- ══════════ LOADING ══════════ -->
+<div id="loading-overlay" class="hidden">
+  <div class="spinner-wrap">
+    <div class="spinner"></div>
+    <span class="spinner-label">Memuat…</span>
+  </div>
+</div>
+
+<!-- ══════════ TOAST ══════════ -->
+<div id="toast-wrap" class="toast-wrap"></div>
+
+<!-- ══════════════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════════
+   ★  CONFIG — Ganti nilai ini sebelum deploy
+═══════════════════════════════════════════════════ */
+const SUPABASE_URL      = 'https://mfiknicegontbyexdoys.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_Tl-KULPgEVfxYSDBiqF_RA_DY6XT7RB';
+const ADMIN_PASSWORD    = 'ADMIN123';
+const ENCRYPTION_SALT   = 'Vesha1234';
+
+/* ═══════════════════════════════════════════════════
+   SUPABASE
+═══════════════════════════════════════════════════ */
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* ═══════════════════════════════════════════════════
+   CRYPTO — AES, key = orderCode + SALT
+═══════════════════════════════════════════════════ */
+const getKey = code => code.trim().toUpperCase() + ENCRYPTION_SALT;
+
+function encField(val, code) {
+  if (val == null || String(val).trim() === '') return null;
+  return CryptoJS.AES.encrypt(String(val), getKey(code)).toString();
+}
+function decField(enc, code) {
+  if (!enc) return null;
+  try {
+    const b = CryptoJS.AES.decrypt(enc, getKey(code));
+    return b.toString(CryptoJS.enc.Utf8) || null;
+  } catch { return null; }
+}
+
+/* ═══════════════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════════════ */
+function genCode() {
+  const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let r = '';
+  for (let i = 0; i < 4; i++) r += c[Math.floor(Math.random() * c.length)];
+  return r;
+}
+function fmtDate(s) {
+  if (!s) return '—';
+  return new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { day:'numeric', month:'short', year:'numeric' });
+}
+function daysSince(s) {
+  if (!s) return 0;
+  return Math.floor((Date.now() - new Date(s + 'T00:00:00').getTime()) / 86_400_000);
+}
+function escHtml(s) {
+  if (s == null) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+function setEl(id, v) { const e = document.getElementById(id); if (e) e.textContent = v; }
+function showLoading(v) { document.getElementById('loading-overlay').classList.toggle('hidden', !v); }
+
+/* ═══════════════════════════════════════════════════
+   IMAGE COMPRESSION — target ≤ 500kb
+═══════════════════════════════════════════════════ */
+const TARGET_B64 = 680_000;
+
+function compressImage(file) {
+  return new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX_W  = 1200;
+        let w = img.width, h = img.height;
+        if (w > MAX_W) { h = Math.round(h * MAX_W / w); w = MAX_W; }
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        let q = 0.85, result = canvas.toDataURL('image/jpeg', q);
+        while (result.length > TARGET_B64 && q > 0.2) {
+          q = Math.max(0.2, q - 0.1);
+          result = canvas.toDataURL('image/jpeg', q);
+        }
+        if (result.length > TARGET_B64 * 1.4) {
+          canvas.width = Math.round(w * .6); canvas.height = Math.round(h * .6);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          result = canvas.toDataURL('image/jpeg', 0.7);
+        }
+        resolve(result);
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ═══════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════ */
+const S = {
+  adminSession: sessionStorage.getItem('dj_admin') === '1',
+  orders:       [],
+  editId:       null,
+  editCode:     null,
+  currentImage: null,
+};
+
+/* ═══════════════════════════════════════════════════
+   SUPABASE OPERATIONS
+═══════════════════════════════════════════════════ */
+async function dbFetchAll() {
+  const { data, error } = await db.from('orders').select('*').order('order_date', { ascending: true });
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+async function dbFetchByCode(code) {
+  const { data, error } = await db.from('orders').select('*')
+    .eq('order_code', code.toUpperCase()).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data;
+}
+async function dbInsert(row) {
+  const { data, error } = await db.from('orders').insert([row]).select().single();
+  if (error) throw new Error(error.message);
+  return data;
+}
+async function dbUpdate(id, changes) {
+  const { error } = await db.from('orders').update(changes).eq('id', id);
+  if (error) throw new Error(error.message);
+}
+async function dbDelete(id) {
+  const { error } = await db.from('orders').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+/* ═══════════════════════════════════════════════════
+   DECRYPT HELPER
+═══════════════════════════════════════════════════ */
+function decryptOrder(row) {
+  const code = row.order_code;
+  return {
+    id: row.id, code,
+    order_date:   row.order_date,
+    created_at:   row.created_at,
+    customerName: decField(row.customer_name, code),
+    screenshot:   decField(row.screenshot,    code),
+    resi:         decField(row.resi,          code),
+    notes:        decField(row.notes,         code),
+    hasResi:      row.resi != null,
+  };
+}
+
+async function loadOrders() {
+  const rows = await dbFetchAll();
+  const dec  = rows.map(decryptOrder);
+  dec.sort((a, b) => {
+    if (!a.hasResi && !b.hasResi) return new Date(a.order_date) - new Date(b.order_date);
+    if (!a.hasResi &&  b.hasResi) return -1;
+    if ( a.hasResi && !b.hasResi) return 1;
+    return new Date(b.order_date) - new Date(a.order_date);
+  });
+  S.orders = dec;
+}
+
+/* ═══════════════════════════════════════════════════
+   VIEW MANAGEMENT
+═══════════════════════════════════════════════════ */
+const ALL_VIEWS = ['v-customer','v-result','v-admin-login','v-admin'];
+function showView(v) {
+  ALL_VIEWS.forEach(id => document.getElementById(id)?.classList.toggle('hidden', id !== v));
+  const ab = document.getElementById('header-admin-btns');
+  if (ab) ab.style.display = v === 'v-admin' ? 'flex' : 'none';
+}
+function goHome() { showView('v-customer'); }
+async function goAdmin() {
+  if (S.adminSession) {
+    showLoading(true);
+    try { await loadOrders(); showView('v-admin'); renderTable(); }
+    catch (e) { toast('Gagal memuat data: ' + e.message, 'error'); }
+    finally   { showLoading(false); }
+  } else {
+    showView('v-admin-login');
+    setTimeout(() => document.getElementById('inp-pass')?.focus(), 80);
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   ADMIN AUTH
+═══════════════════════════════════════════════════ */
+function handleAdminLogin() {
+  const passEl = document.getElementById('inp-pass');
+  const errEl  = document.getElementById('login-err');
+  errEl.style.display = 'none';
+  if (passEl.value !== ADMIN_PASSWORD) {
+    errEl.textContent = 'Password salah. Coba lagi.';
+    errEl.style.display = '';
+    passEl.value = ''; passEl.focus();
+    return;
+  }
+  S.adminSession = true;
+  sessionStorage.setItem('dj_admin','1');
+  passEl.value = '';
+  goAdmin();
+}
+function handleAdminLogout() {
+  S.adminSession = false; S.orders = [];
+  sessionStorage.removeItem('dj_admin');
+  showView('v-customer');
+}
+
+/* ═══════════════════════════════════════════════════
+   CUSTOMER LOOKUP
+═══════════════════════════════════════════════════ */
+async function handleLookup() {
+  const code  = document.getElementById('inp-code').value.trim().toUpperCase();
+  const errEl = document.getElementById('lookup-err');
+  errEl.style.display = 'none';
+
+  if (!code)          { errEl.textContent = 'Masukkan kode pesanan 4 karakter kamu.'; errEl.style.display=''; return; }
+  if (code.length<4)  { errEl.textContent = 'Kode pesanan terdiri dari 4 karakter.';  errEl.style.display=''; return; }
+
+  showLoading(true);
+  try {
+    const row = await dbFetchByCode(code);
+    if (!row) {
+      errEl.textContent = 'Kode pesanan tidak ditemukan. Cek kembali ya! 🙏';
+      errEl.style.display = '';
+    } else {
+      const order = decryptOrder(row);
+      localStorage.setItem('dj_code', code);
+      renderCustomerResult(order);
+      showView('v-result');
+    }
+  } catch (e) {
+    errEl.textContent = 'Terjadi kesalahan koneksi. Coba lagi sebentar.';
+    errEl.style.display = '';
+    console.error(e);
+  } finally { showLoading(false); }
+}
+
+function forgetCode() {
+  localStorage.removeItem('dj_code');
+  document.getElementById('inp-code').value = '';
+  document.getElementById('saved-code-hint').style.display = 'none';
+  showView('v-customer');
+  toast('Kode dihapus dari perangkat ini');
+}
+
+/* ═══════════════════════════════════════════════════
+   CUSTOMER RESULT RENDER
+═══════════════════════════════════════════════════ */
+function renderCustomerResult(o) {
+  const hasResi  = !!(o.resi && o.resi.trim());
+  const trackUrl = hasResi ? `https://t.17track.net/en#nums=${encodeURIComponent(o.resi.trim())}` : null;
+
+  document.getElementById('result-content').innerHTML = `
+    <button class="back-link" onclick="showView('v-customer')">← Kembali</button>
+
+    <div class="result-card">
+      <div class="result-card-head">
+        <div class="result-order-code-label">Kode Pesanan</div>
+        <div class="result-order-code">${escHtml(o.code)}</div>
+        ${o.customerName ? `<div class="result-customer-name">${escHtml(o.customerName)}</div>` : ''}
+      </div>
+      <div class="result-card-body">
+
+        <div class="info-row">
+          <span class="info-icon">📅</span>
+          <div>
+            <div class="info-label">Tanggal Pesanan</div>
+            <div class="info-value">${fmtDate(o.order_date)}</div>
+          </div>
+        </div>
+
+        <div class="info-row">
+          <span class="info-icon">🚚</span>
+          <div>
+            <div class="info-label">Nomor Resi</div>
+            ${hasResi
+              ? `<div class="info-value resi-val">${escHtml(o.resi)}</div>`
+              : `<div class="resi-pending">⏳ Resi belum tersedia, silakan cek kembali nanti 🙏</div>`}
+          </div>
+        </div>
+
+        ${o.notes ? `
+        <div class="info-row">
+          <span class="info-icon">📝</span>
+          <div>
+            <div class="info-label">Catatan</div>
+            <div class="info-value" style="white-space:pre-wrap">${escHtml(o.notes)}</div>
+          </div>
+        </div>` : ''}
+
+      </div>
+    </div>
+
+    ${o.screenshot ? `
+    <div class="screenshot-card">
+      <h4>📸 Bukti Checkout</h4>
+      <img src="${o.screenshot}" class="screenshot-img"
+           onclick="openImageModal(this.src)" alt="Bukti Checkout"
+           onerror="this.closest('.screenshot-card').style.display='none'">
+    </div>` : ''}
+
+    <div class="result-actions">
+      ${trackUrl ? `
+        <a href="${escHtml(trackUrl)}" target="_blank" rel="noopener" class="btn btn-primary">
+          🔍 Lacak Resi
+        </a>` : ''}
+      <button class="btn btn-outline" onclick="forgetCode()">
+        🔄 Lupa / Ganti Kode
+      </button>
+    </div>`;
+}
+
+/* ═══════════════════════════════════════════════════
+   ADMIN TABLE
+═══════════════════════════════════════════════════ */
+function renderTable(filter) {
+  const q     = (filter || document.getElementById('inp-search')?.value || '').toLowerCase().trim();
+  const tbody = document.getElementById('orders-tbody');
+  if (!tbody) return;
+
+  const data = S.orders.filter(o =>
+    !q || o.code.toLowerCase().includes(q) || (o.customerName||'').toLowerCase().includes(q)
+  );
+
+  setEl('stat-total',   S.orders.length);
+  setEl('stat-resi',    S.orders.filter(o =>  o.hasResi).length);
+  setEl('stat-no-resi', S.orders.filter(o => !o.hasResi).length);
+  setEl('orders-count', `${data.length} order${data.length!==1?'s':''}`);
+
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="6">
+      <div class="empty-state">
+        <div class="empty-icon">🍵</div>
+        <p>${q ? `Tidak ada order yang cocok dengan "<strong>${escHtml(q)}</strong>".`
+               : 'Belum ada order. Klik <strong>+ Add Order</strong> untuk mulai.'}</p>
+      </div></td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = data.map(o => {
+    const days = daysSince(o.order_date);
+    const rowCls = !o.hasResi && days>=7 ? 'row-overdue' : !o.hasResi && days>=3 ? 'row-warn' : '';
+
+    const resiHtml = o.hasResi
+      ? `<span class="badge badge-green">✓ Ada Resi</span>
+         <button class="btn btn-sm btn-ghost-green"
+                 style="margin-left:6px;padding:3px 10px;font-size:11px;"
+                 onclick="openTrackModal(${JSON.stringify(o.resi)},${JSON.stringify(o.code)})">Track</button>`
+      : `<span class="badge badge-red">Belum ada</span>
+         ${days>=1?`<span class="td-overdue-note">${days} hari lalu</span>`:''}`;
+
+    return `
+      <tr class="${rowCls}">
+        <td>
+          <div class="td-code-wrap">
+            <span class="td-code">${escHtml(o.code)}</span>
+            <button class="copy-code-btn"
+                    onclick="copyText('${escHtml(o.code)}','Kode disalin!')"
+                    title="Copy">⎘</button>
+          </div>
+        </td>
+        <td><span class="td-name" title="${escHtml(o.customerName)}">${escHtml(o.customerName||'—')}</span></td>
+        <td class="td-date">${fmtDate(o.order_date)}</td>
+        <td>${resiHtml}</td>
+        <td style="font-size:12px;color:var(--tx-m);max-width:140px;white-space:normal">
+          ${escHtml((o.notes||'').slice(0,45))}${(o.notes||'').length>45?'…':''}
+        </td>
+        <td>
+          <div class="td-actions">
+            <button class="action-btn ab-edit"   onclick="openEditModal('${escHtml(o.id)}')"   title="Edit">✏️</button>
+            <button class="action-btn ab-delete" onclick="openDeleteModal('${escHtml(o.id)}','${escHtml(o.code)}')" title="Delete">🗑️</button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════════
+   MODALS
+═══════════════════════════════════════════════════ */
+function openModal(id)  { document.getElementById(id).classList.remove('hidden'); document.body.style.overflow='hidden'; }
+function closeModal(id) { document.getElementById(id).classList.add('hidden');    document.body.style.overflow=''; }
+
+function openOrderModal() {
+  S.editId=null; S.editCode=null; S.currentImage=null;
+  setEl('m-order-title','Add New Order');
+  document.getElementById('inp-order-code').value    = genCode();
+  document.getElementById('inp-order-code').readOnly = false;
+  document.getElementById('inp-name').value  = '';
+  document.getElementById('inp-date').value  = new Date().toISOString().slice(0,10);
+  document.getElementById('inp-resi').value  = '';
+  document.getElementById('inp-notes').value = '';
+  document.getElementById('m-order-err').style.display='none';
+  resetImgPreview();
+  openModal('m-order');
+  setTimeout(()=>document.getElementById('inp-name')?.focus(),100);
+}
+
+function openEditModal(id) {
+  const o = S.orders.find(x=>x.id===id);
+  if (!o) return;
+  S.editId=id; S.editCode=o.code; S.currentImage=o.screenshot||null;
+  setEl('m-order-title','Edit Order');
+  document.getElementById('inp-order-code').value    = o.code;
+  document.getElementById('inp-order-code').readOnly = true;
+  document.getElementById('inp-name').value  = o.customerName||'';
+  document.getElementById('inp-date').value  = o.order_date||'';
+  document.getElementById('inp-resi').value  = o.resi||'';
+  document.getElementById('inp-notes').value = o.notes||'';
+  document.getElementById('m-order-err').style.display='none';
+  if (o.screenshot) {
+    document.getElementById('img-preview-img').src = o.screenshot;
+    document.getElementById('img-preview-wrap').style.display='block';
+  } else resetImgPreview();
+  openModal('m-order');
+}
+
+async function handleOrderSubmit(e) {
+  e.preventDefault();
+  const errEl = document.getElementById('m-order-err');
+  errEl.style.display='none';
+  const code  = document.getElementById('inp-order-code').value.trim().toUpperCase();
+  const name  = document.getElementById('inp-name').value.trim();
+  const date  = document.getElementById('inp-date').value;
+  const resi  = document.getElementById('inp-resi').value.trim();
+  const notes = document.getElementById('inp-notes').value.trim();
+
+  if (!code||code.length!==4) { showFE(errEl,'Kode pesanan harus 4 karakter.'); return; }
+  if (!name)  { showFE(errEl,'Nama customer wajib diisi.');   return; }
+  if (!date)  { showFE(errEl,'Tanggal pesanan wajib diisi.'); return; }
+
+  const row = {
+    order_code:    code,
+    order_date:    date,
+    customer_name: encField(name, code),
+    screenshot:    encField(S.currentImage, code),
+    resi:          resi  ? encField(resi,  code) : null,
+    notes:         notes ? encField(notes, code) : null,
+  };
+
+  showLoading(true);
+  try {
+    if (S.editId) {
+      await dbUpdate(S.editId, row);
+      toast('Order diperbarui ✓');
+    } else {
+      const ex = await dbFetchByCode(code);
+      if (ex) { showFE(errEl,`Kode "${code}" sudah dipakai. Gunakan kode lain.`); showLoading(false); return; }
+      await dbInsert(row);
+      toast('Order ditambahkan ✓');
+    }
+    await loadOrders();
+    closeModal('m-order');
+    renderTable(document.getElementById('inp-search')?.value);
+  } catch(err) { showFE(errEl,'Error: '+err.message); console.error(err); }
+  finally { showLoading(false); }
+}
+
+function openDeleteModal(id, code) {
+  setEl('delete-modal-code', code);
+  document.getElementById('delete-confirm-btn').onclick = async () => {
+    showLoading(true);
+    try {
+      await dbDelete(id);
+      await loadOrders();
+      closeModal('m-delete');
+      renderTable(document.getElementById('inp-search')?.value);
+      toast('Order dihapus');
+    } catch(err) { toast('Gagal hapus: '+err.message,'error'); }
+    finally { showLoading(false); }
+  };
+  openModal('m-delete');
+}
+
+function openTrackModal(resi, code) {
+  setEl('track-resi',code); // temp placeholder
+  document.getElementById('track-resi').textContent=resi;
+  setEl('track-code-lbl',code);
+  const enc=encodeURIComponent(resi);
+  document.getElementById('link-17track').href=`https://t.17track.net/en#nums=${enc}`;
+  document.getElementById('link-cainiao').href=`https://global.cainiao.com/detail.htm?mailNoList=${enc}`;
+  const btn=document.getElementById('copy-resi-btn');
+  btn.textContent='Copy'; btn.className='copy-btn';
+  openModal('m-track');
+}
+
+function copyResi() {
+  const resi=document.getElementById('track-resi').textContent;
+  const btn=document.getElementById('copy-resi-btn');
+  const done=()=>{ btn.textContent='✓ Copied!'; btn.className='copy-btn copied';
+    setTimeout(()=>{ btn.textContent='Copy'; btn.className='copy-btn'; },2000); };
+  if (navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(resi).then(done).catch(()=>{fbCopy(resi);done();});
+  else { fbCopy(resi); done(); }
+}
+
+function openImageModal(src) { document.getElementById('modal-img').src=src; openModal('m-image'); }
+
+/* ═══════════════════════════════════════════════════
+   IMAGE UPLOAD
+═══════════════════════════════════════════════════ */
+async function handleImageFile(file) {
+  if (!file) return;
+  if (!file.type.startsWith('image/')) { toast('Pilih file gambar ya!','error'); return; }
+  showLoading(true);
+  try {
+    const c=await compressImage(file);
+    S.currentImage=c;
+    document.getElementById('img-preview-img').src=c;
+    document.getElementById('img-preview-wrap').style.display='block';
+    toast(`Gambar siap (≈${Math.round(c.length*.75/1024)}kb) ✓`);
+  } catch(e) { toast('Gagal proses gambar','error'); }
+  finally { showLoading(false); }
+}
+function removeImage() { S.currentImage=null; resetImgPreview(); document.getElementById('inp-image').value=''; }
+function resetImgPreview() {
+  document.getElementById('img-preview-wrap').style.display='none';
+  document.getElementById('img-preview-img').src='';
+}
+
+/* ═══════════════════════════════════════════════════
+   CSV EXPORT
+═══════════════════════════════════════════════════ */
+function exportCSV() {
+  if (!S.orders.length) { toast('Belum ada order','error'); return; }
+  const h=['Order Code','Customer','Order Date','Resi','Status','Notes','Created'];
+  const r=S.orders.map(o=>[o.code,o.customerName||'',o.order_date||'',o.resi||'',
+    o.hasResi?'Has Resi':'No Resi',(o.notes||'').replace(/[\r\n]+/g,' '),
+    o.created_at?new Date(o.created_at).toLocaleDateString('id-ID'):'']);
+  const csv=[h,...r].map(row=>row.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=`djematcha-orders-${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+  toast(`✓ Exported ${S.orders.length} orders`);
+}
+
+/* ═══════════════════════════════════════════════════
+   TOAST & MISC
+═══════════════════════════════════════════════════ */
+function toast(msg, type='success', ms=2500) {
+  const wrap=document.getElementById('toast-wrap');
+  const t=document.createElement('div');
+  t.className=`toast toast-${type}`; t.textContent=msg;
+  wrap.appendChild(t);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.add('show')));
+  setTimeout(()=>{ t.classList.remove('show'); setTimeout(()=>t.remove(),300); },ms);
+}
+function showFE(el,msg) { el.textContent=msg; el.style.display=''; }
+function fbCopy(text) {
+  const ta=document.createElement('textarea'); ta.value=text;
+  ta.style.cssText='position:fixed;left:-9999px;top:-9999px;';
+  document.body.appendChild(ta); ta.select();
+  try{document.execCommand('copy');}catch(_){}
+  document.body.removeChild(ta);
+}
+function copyText(text,msg) {
+  if (navigator.clipboard&&window.isSecureContext) navigator.clipboard.writeText(text).then(()=>toast(msg)).catch(()=>{fbCopy(text);toast(msg);});
+  else { fbCopy(text); toast(msg); }
+}
+
+/* ═══════════════════════════════════════════════════
+   KEYBOARD
+═══════════════════════════════════════════════════ */
+document.addEventListener('keydown', e=>{
+  if (e.key==='Escape') ['m-order','m-track','m-delete','m-image'].forEach(id=>{
+    if (!document.getElementById(id)?.classList.contains('hidden')) closeModal(id);
+  });
+});
+
+/* ═══════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', ()=>{
+  // Restore saved code
+  const saved=localStorage.getItem('dj_code');
+  if (saved) {
+    const hint=document.getElementById('saved-code-hint');
+    const txt=document.getElementById('saved-code-text');
+    if (hint&&txt) { txt.textContent=saved; hint.style.display='flex'; document.getElementById('inp-code').value=saved; }
+  }
+
+  // Drop zone
+  const dz=document.getElementById('drop-zone');
+  const ii=document.getElementById('inp-image');
+  dz.addEventListener('click',()=>ii.click());
+  dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over');});
+  dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+  dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');handleImageFile(e.dataTransfer.files[0]);});
+  ii.addEventListener('change',e=>handleImageFile(e.target.files[0]));
+
+  // Enter keys
+  document.getElementById('inp-code').addEventListener('keydown',e=>{if(e.key==='Enter')handleLookup();});
+  document.getElementById('inp-pass').addEventListener('keydown',e=>{if(e.key==='Enter')handleAdminLogin();});
+
+  if (sessionStorage.getItem('dj_admin')==='1') S.adminSession=true;
+  showView('v-customer');
+});
+</script>
+</body>
+</html>
